@@ -4,19 +4,5 @@
   "private": true,
   "type": "module",
   "author": "XasYer",
-  "license": "MIT",
-  "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
-    "build:pages": "vite build --mode pages && node tools/verify-pages.mjs",
-    "preview:pages": "vite preview --mode pages",
-    "preview": "vite preview",
-    "test": "node tools/verify.mjs"
-  },
-  "devDependencies": {
-    "@lucide/vue": "1.97.0",
-    "@vitejs/plugin-vue": "6.1.2",
-    "vite": "8.4.6",
-    "vue": "3.5.48"
-  }
+  "license": "MIT"
 }

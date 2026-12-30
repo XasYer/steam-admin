@@ -6,7 +6,7 @@
 
 演示使用模拟数据，无需登录。可以试用搜索、筛选、翻页和切换群组。页面不会连接机器人、保存设置或执行任务。请勿填写真实账号、登录码或密钥。
 
-![使用模拟数据的运行概览](docs/overview.jpg)
+![使用模拟数据的运行概览](https://raw.githubusercontent.com/XasYer/steam-admin/dev/docs/overview.jpg)
 
 ## 快速安装
 
@@ -20,7 +20,9 @@
 #steam安装DLC https://github.com/XasYer/steam-admin.git
 ```
 
-独立仓库中已包含 `dist/`。生产入口只依赖 Node.js 和主插件，无需在机器人上另外安装 Vue、Web 框架或数据库服务。
+默认安装 [main 分支](https://github.com/XasYer/steam-admin/tree/main)，其中包含编译好的 `dist/`、DLC 入口、设置和后端。运行只依赖 Node.js 和主插件，无需在机器人上运行 npm、安装 Vue 或启动额外的数据库服务。
+
+已通过指令安装的旧版本可以直接发送 `#steam更新DLC steam-admin`。本地配置和运行数据由主插件保存。不要手动删除 Git 跟踪的源码，否则更新会因工作区有改动而停止。
 
 ### 手动放置
 
@@ -49,7 +51,7 @@ git clone --depth=1 https://github.com/XasYer/steam-admin.git ./plugins/steam-pl
 3. 在私聊提示的有效期内输入登录码，点击「进入后台」。默认 3 分钟有效，成功登录后立即失效。重新申请会作废上一个未使用的码。开启「后台拼接登录码」后，打开链接会自动填入登录码，仍需点击确认。若聊天软件截断了链接，可手动填写同一条消息中的登录码。
 4. 页面底部的退出按钮只影响当前会话。怀疑有人取得登录码时，及时发送 `#steam退出后台`。
 
-![一次性登录码入口](docs/login.jpg)
+![一次性登录码入口](https://raw.githubusercontent.com/XasYer/steam-admin/dev/docs/login.jpg)
 
 ### 远程访问
 
@@ -147,11 +149,18 @@ location / {
 - **扩展管理**。扩展与宿主拥有相同进程权限。更新或修复依赖前确认仓库可信。网页不提供通用命令行、SQL 或任意服务调用，也不允许通过自身页面停用或更新后台。
 - **数据留存**。操作记录保存最近 30 天内最多 500 条。小时统计仅在扩展启用期间采集，按分钟写入本扩展的 SQLite 表并滚动保留约一周。API 日总量来自主插件。停用和卸载扩展均不删除已有记录。
 
-## 开发与预览
+## 分支与开发
 
-在独立仓库根目录执行下列命令，开发依赖由 npm 锁定。
+| 分支 | 用途 |
+| --- | --- |
+| [main](https://github.com/XasYer/steam-admin/tree/main) | 机器人安装与更新。由工作流发布，保留后端、设置、静态资源、说明与许可证 |
+| [dev](https://github.com/XasYer/steam-admin/tree/dev) | 完整源码、构建工具、截图、模拟数据和 Pages 手册。开发和提交 PR 请选择这个分支 |
+
+在 Yunzai 目录之外克隆开发分支，避免宿主的工作区安装前端开发依赖。建议使用 Node.js 24。
 
 ```bash
+git clone --branch dev --single-branch https://github.com/XasYer/steam-admin.git steam-admin-dev
+cd steam-admin-dev
 npm ci --workspaces=false
 npm run build
 npm test
@@ -160,7 +169,8 @@ npm run preview
 
 - `npm run dev` 在本机启动 Vue 开发服务器。
 - `npm run preview` 在 `http://127.0.0.1:24817/` 启动只读演示，数据来自 `tools/examples.json`，不导入主插件。演示无需登录，也不接受写操作。仅用于本机开发。
-- 正式入口是 `index.js` 与 `server/`。预览中间件不参与生产运行。修改网页后需要重新构建，并将配套的 `dist/` 与源代码一起发布。
+- `npm run build` 构建前端并生成 `release/`，`npm test` 验证该目录中的正式入口资源和登录限制。测试手动安装时，将 `release/` 内的文件放入独立测试实例的 `dlc/steam-admin/`。只复制 `dist/` 无法提供登录和管理接口。
+- [发布工作流](https://github.com/XasYer/steam-admin/blob/dev/.github/workflows/release.yml) 会检查发往 `dev` 的 PR。推送到 `dev` 后，构建和验证通过才会同步运行文件到 `main`，随后部署只读演示。运行文件没有变化时不生成空提交。请勿直接修改自动生成的 `main`。
 
 ### GitHub Pages 只读演示
 
@@ -173,9 +183,9 @@ npm run preview:pages
 
 打开 [本地演示](http://127.0.0.1:4174/steam-admin/) 或 [后台简明手册](http://127.0.0.1:4174/steam-admin/guide/)。发布后，页面地址可直接分享，例如 [群组统计](https://xasyer.github.io/steam-admin/#stats) 和 [推送设置](https://xasyer.github.io/steam-admin/#settings/push)。如需更换部署路径，在构建和预览时将 `PAGES_BASE` 设为目标路径，例如 `/my-admin/` 或 `/`。
 
-1. 在独立的 `steam-admin` 仓库进入 **Settings → Pages**，将 **Source** 设为 **GitHub Actions**。[GitHub Pages 发布源说明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-2. 推送到 `main`，或在 **Actions → 发布只读演示** 手动运行。画面与正式后台共用 Vue 组件，构建时改用 `tools/examples.json` 中的模拟数据。
-3. [发布工作流](.github/workflows/pages.yml) 自动读取站点路径，检查静态文件并仅上传 `pages-dist/`。演示不需要机器人、数据库、密钥或额外 API 服务。
+部署自己的副本时，请在 **Settings → Pages** 中选择 **GitHub Actions**，允许 `github-pages` 环境从 `dev` 部署，并允许发布任务向 `main` 写入提交。推送 `dev` 后可在 [Actions](https://github.com/XasYer/steam-admin/actions) 查看进度。
+
+只读演示与正式后台共用 Vue 组件。构建时使用 `tools/examples.json` 中的模拟数据，工作流仅将 `pages-dist/` 上传到 Pages。演示不需要机器人、数据库、密钥或额外 API 服务。
 
 **请始终使用虚构的示例数据。** 所有打包进演示的数据都可以被访问者读取。私有后台使用 `dist/`，不要将它与 `pages-dist/` 互相覆盖。
 

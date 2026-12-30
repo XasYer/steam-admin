@@ -1,4 +1,5 @@
 node_modules/
+release/
 pages-dist/
 *.local
 .env*
