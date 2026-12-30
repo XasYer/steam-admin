@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "vite build && node tools/package.mjs",
     "build:pages": "vite build --mode pages && node tools/verify-pages.mjs",
     "preview:pages": "vite preview --mode pages",
     "preview": "vite preview",

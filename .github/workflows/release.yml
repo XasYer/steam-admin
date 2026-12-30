@@ -1,0 +1,105 @@
+name: 构建并发布 Steam Admin
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steam-admin-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --workspaces=false
+      - run: npm run build
+      - run: npm test
+      - id: pages
+        if: github.event_name == 'push'
+        uses: actions/configure-pages@v5
+      - run: npm run build:pages
+        env:
+          PAGES_BASE: ${{ steps.pages.outputs.base_path || '/steam-admin' }}/
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: runtime
+          path: release/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          path: pages-dist
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      current: ${{ steps.sync.outputs.current }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime
+          path: release
+      - name: 将已验证的运行文件快进发布到 main
+        id: sync
+        working-directory: main
+        run: |
+          set -euo pipefail
+          latest=$(git ls-remote --exit-code origin refs/heads/dev | cut -f1)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "dev 已更新，跳过旧版本"
+            exit 0
+          fi
+          runtime="$GITHUB_WORKSPACE/release"
+          for file in .gitignore README.md LICENSE package.json index.js settings.js server/http.js dist/index.html; do
+            test -s "$runtime/$file"
+          done
+          # 独立目录生成完整索引，旧的哈希资源随本次提交一起移除。
+          git --work-tree="$runtime" add --all --force
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "build: 发布网页后台 ${GITHUB_SHA:0:8}" -m "来源 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+            git push origin HEAD:refs/heads/main
+          fi
+          echo 'current=true' >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
