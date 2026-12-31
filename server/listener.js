@@ -125,9 +125,21 @@ export function createListener(handle, log) {
       throw error
     }
   }
-  async function close() {
+  async function close(updateResponse) {
     closed = true
     if (!active?.listening) return
+    // 自更新需要先释放端口，让新版（或回退的旧版）启动。不能等待正在执行更新的请求结束。
+    if (updateResponse && !updateResponse.destroyed && !updateResponse.writableEnded) {
+      const server = active
+      server.close()
+      const timer = setTimeout(() => server.closeAllConnections(), 60000)
+      timer.unref()
+      updateResponse.once('close', () => {
+        clearTimeout(timer)
+        server.closeAllConnections()
+      })
+      return
+    }
     await new Promise(resolve => {
       active.close(resolve)
       active.closeAllConnections()
