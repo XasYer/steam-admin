@@ -30,6 +30,7 @@ export const nav = [
 export const session = shallowRef()
 export const loginCode = ref('')
 export const moved = ref(false)
+export const adminUpdate = ref('')
 export const booting = ref(true)
 export const toast = ref()
 export const toastTarget = shallowRef(document.body)
@@ -118,6 +119,13 @@ export async function api(path, body) {
   if (session.value?.demo && body !== undefined) throw new Error('只读演示使用模拟数据，无法执行此操作')
   const response = await request(path, body, { csrf: session.value?.csrf })
   const result = await response.json().catch(() => ({}))
+  if (path === 'dlcs' && ['updated', 'failed'].includes(result.adminUpdate)) {
+    // 旧会话已失效。只带上结果标记，重新读取接管端口的版本及其静态文件。
+    clear()
+    history.replaceState({ adminUpdate: result.adminUpdate }, '', location.href)
+    location.reload()
+    return
+  }
   if (response.status === 401 && session.value) {
     clear()
     tell('会话已失效，请重新登录', true)
@@ -133,6 +141,7 @@ export async function api(path, body) {
 }
 export async function login(code) {
   session.value = await api('login', { code })
+  adminUpdate.value = ''
   loginCode.value = ''
   await route()
 }
@@ -234,6 +243,10 @@ export async function route() {
 }
 
 export async function boot() {
+  if (history.state?.adminUpdate) {
+    adminUpdate.value = history.state.adminUpdate
+    history.replaceState(null, '', location.href)
+  }
   takeLoginCode()
   window.addEventListener('hashchange', route)
   document.addEventListener('visibilitychange', async () => {

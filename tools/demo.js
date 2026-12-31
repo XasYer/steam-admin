@@ -26,13 +26,27 @@ export async function request(url, body, { docs } = {}) {
   if (path === 'session') return Response.json({ owner: '10000001', bot: '30666777', demo: true, docs })
   if (path === 'diagnostics') return Response.json(diagnosticSamples())
   if (path === 'settings') {
-    const sections = examples.settings.filter(item => item.file !== panelSettings.file)
-    const index = sections.findIndex(item => item.dlc || item.file === 'tips')
+    const sections = examples.settings.filter((item) => item.file !== panelSettings.file)
+    const index = sections.findIndex((item) => item.dlc || item.file === 'tips')
     sections.splice(index === -1 ? sections.length : index, 0, panelSettings)
     return Response.json(sections)
   }
+  // 版本对比只展示虚构提交。构建和访问演示都不会读取 Git 或请求远端。
   if (path === 'dlcs')
-    return Response.json(examples.dlcs.map(item => (item.self ? { ...item, settings: true } : item)))
+    return Response.json(
+      examples.dlcs.map((item) =>
+        item.self
+          ? {
+              ...item,
+              settings: true,
+              exampleCheck: { state: 'current', local: 'a1b2c3d4', remote: 'a1b2c3d4' }
+            }
+          : {
+              ...item,
+              exampleCheck: { state: 'available', local: 'a9b8c7d6', remote: 'b4d3e2f1', behind: 2 }
+            }
+      )
+    )
   const { q = '', filter, type, page, outcome, group } = Object.fromEntries(new URLSearchParams(query))
   if (path === 'stats' && group && Object.hasOwn(examples.byGroup, group)) {
     return Response.json({ groups: examples.stats.groups, ...examples.byGroup[group] })
@@ -44,10 +58,10 @@ export async function request(url, body, { docs } = {}) {
   const fields =
     path === 'history' ? ['owner', 'action', 'target'] : ['userId', 'steamId', 'groupId', 'botId', 'appid']
   const term = q.trim().toLowerCase()
-  const selected = value.filter(row => {
+  const selected = value.filter((row) => {
     if (
       term &&
-      !fields.some(field =>
+      !fields.some((field) =>
         String(row[field] ?? '')
           .toLowerCase()
           .includes(term)

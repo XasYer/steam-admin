@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { createPanel } from '../release/server/http.js'
 import { diagnostics } from '../release/server/diagnostics.js'
+import { updateExtension } from '../release/server/updates.js'
 const root = fileURLToPath(new URL('../release/', import.meta.url))
 // 在独立的发布目录验证入口与依赖，避免误用开发目录中的文件。
 assert.deepEqual(readdirSync(root).sort(), [
@@ -53,6 +54,16 @@ try {
   await panel.close()
 }
 console.log('已检查 DLC 入口、静态资源、未登录访问和演示隔离')
+
+// 更新器返回本地领先时保留独立提交。分叉和自动回退只显示已知原因，不透传扩展错误内容。
+const update = async updateDlc => updateExtension({ manager: { updateDlc } }, 'sample')
+assert.equal((await update(() => ({ changed: false, ahead: 2 }))).state, 'ahead')
+assert.equal((await update(() => ({ changed: false }))).state, 'current')
+await assert.rejects(update(() => { throw new Error('本地与远端分支已分叉，无法快进更新') }), { status: 409 })
+await assert.rejects(update(() => { throw new Error('已回退到 1221cafe，private') }), error =>
+  error.status === 409 && error.message.includes('1221cafe') && !error.message.includes('private')
+)
+console.log('已检查更新状态和回退提示')
 
 // 验证发布包内的测试目录与独立进程，不读取机器人的数据，也不发起 Steam 请求。
 const pluginPath = mkdtempSync(resolve(tmpdir(), 'admin-verification-'))

@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { KeyRound, ArrowRight, Copy, ShieldCheck, BookOpen, LoaderCircle } from '@lucide/vue'
-import { login, loginCode as code, moved, copy, docsURL } from './state.js'
+import { login, loginCode as code, moved, adminUpdate, copy, docsURL } from './state.js'
 import Mascot from './Mascot.vue'
 const pending = ref(false)
 const error = ref('')
@@ -37,6 +37,12 @@ async function submit() {
         <div class="tile-icon violet"><KeyRound /></div>
         <h1>{{ moved ? '后台地址已更新' : '登录管理后台' }}</h1>
         <p v-if="moved" class="sub">设置已保存，旧会话已退出。请私聊机器人，从新回复的地址重新登录。</p>
+        <p v-else-if="adminUpdate === 'updated'" class="sub" role="status">
+          后台已更新。请私聊机器人获取新的登录码。
+        </p>
+        <p v-else-if="adminUpdate === 'failed'" class="sub" role="alert">
+          更新失败，后台已重新启动。请重新登录查看操作记录，并检查机器人日志。
+        </p>
         <p v-else class="sub">用主人账号私聊机器人获取一次性登录码。</p>
         <button type="button" class="copy-command between" @click="copy('#steam后台')">
           <code>#steam后台</code>

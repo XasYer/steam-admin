@@ -2,6 +2,7 @@ import { check, Problem, requireConfirmation } from './errors.js'
 import { configEditor } from './config.js'
 import { records } from './records.js'
 import { diagnostics } from './diagnostics.js'
+import { checkUpdate, updateExtension } from './updates.js'
 
 const dlcActions = {
   enable: '启用扩展',
@@ -205,29 +206,30 @@ export function createController(ctx, host, monitor) {
     }
     if (path === 'dlcs') {
       const key = input.id
-      check(
-        manager.dlcIds().includes(key) && key !== id && Object.hasOwn(dlcActions, action),
-        '不允许该扩展操作',
-        403
-      )
+      check(manager.dlcIds().includes(key), '不允许该扩展操作', 403)
+      if (action === 'check') {
+        return ['检查扩展更新', key, () => checkUpdate(host, key, ctx.signal), 'check/' + key]
+      }
+      check(Object.hasOwn(dlcActions, action) && (key !== id || action === 'update'), '不允许该扩展操作', 403)
       requireConfirmation(input.confirm, key)
       return [
         dlcActions[action],
         key,
         async () => {
+          if (action === 'update') {
+            // 主插件会在更新过程中停用旧后台。只为本次已确认的请求保留返回结果的连接。
+            if (key === id) session.keepUpdateResponse()
+            return updateExtension(host, key, ctx.signal)
+          }
           const run = {
             enable: () => manager.setDlcEnabled(key, true),
             disable: () => manager.setDlcEnabled(key, false),
             reload: () => manager.reloadDlc(key),
             unload: () => manager.unloadDlc(key),
-            update: () => manager.updateDlc(key),
             repair: () => manager.installDlcPackages(key)
           }
-          const result = await run[action]()
-          return {
-            message:
-              action === 'update' && !result.changed ? '扩展已经是最新版本' : dlcActions[action] + '成功'
-          }
+          await run[action]()
+          return { message: dlcActions[action] + '成功' }
         }
       ]
     }

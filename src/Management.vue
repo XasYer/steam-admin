@@ -1,7 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import {
   Search,
+  RefreshCw,
+  LoaderCircle,
   Play,
   SlidersHorizontal,
   Blocks,
@@ -14,7 +16,9 @@ import {
   ShieldCheck
 } from '@lucide/vue'
 import Pager from './Pager.vue'
-import { data, current, busy, go, copy, date, change, ask, fmt, session } from './state.js'
+import Popconfirm from './Popconfirm.vue'
+import DlcUpdateStatus from './DlcUpdateStatus.vue'
+import { data, current, busy, loading, go, copy, date, change, ask, fmt, session, api } from './state.js'
 const query = ref('')
 const filter = ref('')
 const page = ref(1)
@@ -38,11 +42,11 @@ const notes = {
 }
 const titles = {
   tasks: ['定时任务', '手动检查可能向真实群聊发送消息。执行中或被停用的任务不会重复触发。'],
-  dlcs: ['DLC 管理', '查看扩展、依赖与运行情况。网页后台可在此调整设置，停用或更新请使用主人指令。'],
+  dlcs: ['DLC 管理', '检查更新只比较提交。更新当前后台后，所有会话都需要重新登录。'],
   services: ['服务管理', '查看本次启动以来的调用情况。暂停增强仅临时跳过该目标的拦截器。']
 }
 const filtered = computed(() =>
-  data.value.filter(row => {
+  data.value.filter((row) => {
     if (
       query.value &&
       ![row.name, row.owner, row.id, row.kind, row.author]
@@ -78,18 +82,58 @@ async function run(task) {
     await change({ id: task.id, confirm: task.id })
   }
 }
-async function manage(dlc, action) {
-  const danger = ['disable', 'unload', 'update', 'repair'].includes(action)
-  if (
-    await ask(labels[action] + '「' + dlc.name + '」？', notes[action], {
-      label: labels[action],
-      danger,
-      match: danger ? dlc.id : ''
-    })
-  ) {
-    await change({ action, id: dlc.id, confirm: dlc.id })
+const checks = ref(new Map())
+const checking = ref(false)
+const updating = ref('')
+let mounted = true
+onBeforeUnmount(() => {
+  mounted = false
+})
+
+// 批量检查最多并发两项，离开页面、退出或切换会话时不再发起后续检查。
+async function checkUpdates(items) {
+  if (checking.value || busy.value || session.value.demo) return
+  const initialSession = session.value
+  const queue = items.map((row) => row.id)
+  checking.value = true
+  for (const id of queue) checks.value.set(id, { state: 'waiting' })
+  async function worker() {
+    while (mounted && session.value === initialSession && queue.length) {
+      const id = queue.shift()
+      checks.value.set(id, { state: 'checking' })
+      try {
+        checks.value.set(id, await api('dlcs', { action: 'check', id }))
+      } catch (error) {
+        checks.value.set(id, { state: 'error', message: error.message })
+      }
+    }
+  }
+  try {
+    await Promise.all([worker(), worker()])
+  } finally {
+    checking.value = false
   }
 }
+
+function actions(row) {
+  if (row.self) return ['update']
+  const list = ['reload', 'update', 'repair', 'unload']
+  if (row.commands !== undefined) list.unshift(row.enabled ? 'disable' : 'enable')
+  return list
+}
+
+async function manage(dlc, action) {
+  if (action === 'update') updating.value = dlc.id
+  try {
+    const result = await change({ action, id: dlc.id, confirm: dlc.id })
+    if (action === 'update' && result?.state) {
+      checks.value.set(dlc.id, { state: result.state, ahead: result.ahead })
+    }
+  } finally {
+    updating.value = ''
+  }
+}
+
 async function toggle(row) {
   const label = row.restored ? '恢复增强' : '暂停增强'
   if (
@@ -106,12 +150,25 @@ async function toggle(row) {
 
 <template>
   <div class="stack">
-    <header class="page-head">
-      <h1>{{ titles[current][0] }}</h1>
-      <p v-if="session.demo && current === 'tasks'">
-        可查看任务状态和推送设置。演示不会执行任务或向群聊发消息。
-      </p>
-      <p v-else>{{ titles[current][1] }}</p>
+    <header class="page-head between wrap">
+      <div>
+        <h1>{{ titles[current][0] }}</h1>
+        <p v-if="session.demo && current === 'tasks'">
+          可查看任务状态和推送设置。演示不会执行任务或向群聊发消息。
+        </p>
+        <p v-else-if="session.demo && current === 'dlcs'">
+          版本比较使用模拟提交。演示不会连接仓库或修改扩展。
+        </p>
+        <p v-else>{{ titles[current][1] }}</p>
+      </div>
+      <button
+        v-if="current === 'dlcs'"
+        class="btn"
+        :disabled="session.demo || busy || loading || checking || !data.length"
+        @click="checkUpdates(data)"
+      >
+        <RefreshCw :class="{ spin: checking }" />{{ checking ? '正在检查' : '检查全部更新' }}
+      </button>
     </header>
     <template v-if="current === 'tasks'">
       <div class="task-grid">
@@ -213,26 +270,35 @@ async function toggle(row) {
             <ChevronDown />
           </button>
           <button v-if="row.settings" class="btn sm" @click="go('settings', 'dlc_' + row.id)">设置</button>
-          <template v-if="!row.self">
-            <button
-              v-if="row.commands !== undefined"
-              class="btn sm"
-              :disabled="session.demo || busy"
-              @click="manage(row, row.enabled ? 'disable' : 'enable')"
-            >
-              {{ row.enabled ? '停用' : '启用' }}
-            </button>
-            <button
-              v-for="action in ['reload', 'update', 'repair', 'unload']"
-              :key="action"
-              class="btn sm"
-              :disabled="session.demo || busy || (action === 'unload' && row.commands === undefined)"
-              @click="manage(row, action)"
-            >
-              {{ labels[action] }}
-            </button>
-          </template>
+          <button
+            class="btn sm"
+            :disabled="session.demo || busy || loading || checking"
+            @click="checkUpdates([row])"
+          >
+            <LoaderCircle v-if="checks.get(row.id)?.state === 'checking'" class="spin" />
+            检查更新
+          </button>
+          <Popconfirm
+            v-for="action in actions(row)"
+            :key="action"
+            :label="action === 'update' && updating === row.id ? '更新中…' : labels[action]"
+            :title="labels[action] + '「' + row.name + '」？'"
+            :note="row.self ? '有新版时会退出所有会话。请私聊发送 #steam后台 重新登录。' : notes[action]"
+            :danger="['disable', 'unload', 'update', 'repair'].includes(action)"
+            :disabled="
+              session.demo ||
+              busy ||
+              loading ||
+              checking ||
+              (action === 'unload' && row.commands === undefined)
+            "
+            @confirm="manage(row, action)"
+          />
         </div>
+        <DlcUpdateStatus
+          v-if="checks.has(row.id) || row.exampleCheck"
+          :info="checks.get(row.id) || row.exampleCheck"
+        />
         <div v-if="expanded === row.id" class="detail stack">
           <div class="row wrap">
             <span class="tag">{{ row.commands ?? 0 }} 条指令</span>
@@ -264,7 +330,8 @@ async function toggle(row) {
           </div>
           <p v-if="row.alerts.length" class="row">
             <CircleAlert />
-            最近告警 {{ row.alerts.map(a => date(a.time) + ' ' + a.level).join('，') }}。详情请查阅本机日志。
+            最近告警
+            {{ row.alerts.map((a) => date(a.time) + ' ' + a.level).join('，') }}。详情请查阅本机日志。
           </p>
         </div>
       </section>

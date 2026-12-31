@@ -78,6 +78,7 @@ export function createPanel({
   let attempts = []
   let running = false
   let changing = false
+  let updateResponse
   const expiry = s =>
     Math.min(s.last + options.sessionMinutes * 60000, s.started + options.sessionMaxHours * 3600000)
   const prune = () => {
@@ -206,8 +207,20 @@ export function createPanel({
       const result = await request(req.method, path.slice(5), data, {
         owner: current.owner,
         bot: current.bot,
-        sessions: sessions.size
+        sessions: sessions.size,
+        keepUpdateResponse() {
+          res.setHeader('Connection', 'close')
+          updateResponse = res
+          res.once('close', () => {
+            if (updateResponse === res) updateResponse = undefined
+          })
+        }
       })
+      // 成功接管端口后旧会话已失效。原连接只返回本次更新结果，不传递会话或其他后台数据。
+      if (!running && updateResponse === res) {
+        cookie('')
+        return json(res, 200, { adminUpdate: 'updated' })
+      }
       prune()
       // 监听切换或收紧会话规则后，发起保存的会话可能已经被撤销。只回报保存结果。
       if (post && path === '/api/settings' && result?.panel && sessions.get(sid) !== current) {
@@ -219,8 +232,13 @@ export function createPanel({
       return json(res, 200, result ?? { ok: true })
     } catch (error) {
       if (res.writableEnded || res.destroyed) return
-      if (!(error instanceof Problem)) log('后台请求处理失败，错误类型 ' + error.name)
+      if (!(error instanceof Problem)) {
+        const route = /^\/api\/[a-z]+(?=\?|$)/.exec(req.url)?.[0] || '未知路径'
+        const type = ['TypeError', 'RangeError', 'SyntaxError'].includes(error?.name) ? error.name : 'Error'
+        log('后台请求处理失败 ' + req.method + ' ' + route + '（' + type + '）')
+      }
       json(res, error instanceof Problem ? error.status : 500, {
+        ...(!running && updateResponse === res && { adminUpdate: 'failed' }),
         error: error instanceof Problem ? error.message : '操作失败，请检查主插件与 DLC 的运行状态'
       })
     }
@@ -269,7 +287,7 @@ export function createPanel({
     async close() {
       running = false
       revoke()
-      await listener.close()
+      await listener.close(updateResponse)
     }
   }
 }

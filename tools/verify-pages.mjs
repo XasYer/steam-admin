@@ -65,6 +65,13 @@ assert.equal(debug.database.custom, false)
 assert.ok(debug.samples['ISteamUser.GetPlayerSummaries'][0].steamid)
 assert.ok(debug.database.queries.every(q => debug.presets[q.id]?.rows))
 assert.ok(debug.methods.every(m => m.params.every(key => debug.fields[key])))
+// 只读演示展示固定的仓库比较结果，点击检查和更新都不能发起真实操作。
+const demoDlcs = await (await request('dlcs')).json()
+assert.ok(demoDlcs.some(dlc => dlc.self && dlc.exampleCheck?.state === 'current'))
+assert.ok(demoDlcs.some(dlc => !dlc.self && dlc.exampleCheck?.state === 'available'))
+for (const action of ['check', 'update']) {
+  assert.equal((await request('dlcs', { action, id: demoDlcs[0].id })).status, 403)
+}
 const demoSettings = await (await request('settings')).json()
 const panel = demoSettings.find(group => group.panel)
 assert.equal(panel?.file, 'dlc_steam-admin')
