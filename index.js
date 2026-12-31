@@ -1,6 +1,7 @@
 import { App, Config, Version } from '../../components/index.js'
 import { setting, task } from '../../models/index.js'
 import { apiStats } from '../../models/apiStats.js'
+import { redact } from '../../components/redact.js'
 import { createTask } from '../../models/task/scheduler.js'
 import * as manager from '../../components/dlc/index.js'
 import { restore, hook } from '../../components/services/registry.js'
@@ -91,7 +92,7 @@ export default {
     monitor = await createMonitor(ctx)
     const request = createController(
       ctx,
-      { Config, Version, setting, task, manager, restore, hook, apiStats, validateCron, savePanel },
+      { Config, Version, setting, task, manager, restore, hook, apiStats, validateCron, savePanel, redact },
       monitor
     )
     panel = createPanel({ ...ctx.config, request, audit: monitor.audit, log: ctx.logger.warn })

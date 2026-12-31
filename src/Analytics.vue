@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Search, Trophy } from '@lucide/vue'
+import { FlaskConical, Search, Trophy } from '@lucide/vue'
 import Pager from './Pager.vue'
-import { data, current, params, load, fmt, hours } from './state.js'
+import { data, current, params, load, fmt, hours, go } from './state.js'
 const query = ref('')
 const page = ref(1)
 const size = 15
@@ -48,8 +48,9 @@ function selectTab(key) {
           }}
         </p>
       </div>
+      <button v-if="usage" class="btn" @click="go('diagnostics')"><FlaskConical /> API 测试</button>
       <select
-        v-if="!usage"
+        v-else
         aria-label="选择群组"
         :value="params.group || ''"
         @change="load({ group: $event.target.value })"

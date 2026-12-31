@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#faf9f5">
-    <meta name="description" content="浏览 Steam Admin 的十个管理页面，了解机器人主人如何安装扩展、登录和撤销会话。">
+    <meta name="description" content="浏览 Steam Admin 的管理页面，了解机器人主人如何安装扩展、登录和撤销会话。">
     <link rel="icon" href="%BASE_URL%assets/cat.svg">
     <link rel="stylesheet" href="./guide.css">
     <title>网页后台使用指南 · Steam Plugin</title>
@@ -36,6 +36,8 @@
           <a href="../#settings/dlc_steam-admin"><b>插件设置</b>查看监听 IP、端口与登录码选项</a>
           <a href="../#dlcs"><b>DLC 管理</b>展开扩展详情，查看依赖和指令数</a>
           <a href="../#services"><b>服务管理</b>筛选有增强的服务，查看调用耗时</a>
+          <a href="../#diagnostics"><b>调试工具</b>试选公开 API，预览参数和模拟响应</a>
+          <a href="../#diagnostics/database"><b>数据库测试</b>查看只读查询模板和可用字段</a>
           <a href="../#history"><b>操作记录</b>按结果筛选，定位操作失败的记录</a>
         </nav>
         <aside class="stack">
@@ -48,6 +50,11 @@
               <li>按照私聊提示打开地址并登录。登录码默认 3 分钟有效，开启拼接后可自动填入，仍需点击确认。</li>
             </ol>
             <a class="btn primary" href="https://xasyer.github.io/steam-plugin/guide/admin/">查看安装和远程访问说明 ↗</a>
+          </section>
+          <section class="sheet">
+            <h2>调试前先确认</h2>
+            <p>正式后台可以按功能名搜索 API。使用 <code>{steamid}</code> 代入登录主人的默认绑定，也可以手动输入好友码。不要填写密钥或令牌。</p>
+            <p>数据库仅可读取列出的字段。先选择连接测试或各表记录数，再按需编辑一条查询。演示不会实际执行。</p>
           </section>
           <section class="sheet">
             <h2>保护后台权限</h2>

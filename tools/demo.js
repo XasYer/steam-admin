@@ -1,6 +1,7 @@
 // The Pages bundle and Vite preview share this read-only fixture. No host or network access.
 import examples from './examples.json' with { type: 'json' }
 import { settings } from '../settings.js'
+import { diagnosticSamples } from './diagnostics-demo.js'
 
 // 公开演示仅展示声明中的默认值，绝不读取机器人上生成的 YAML。
 const panelSettings = {
@@ -23,6 +24,7 @@ export async function request(url, body, { docs } = {}) {
     return Response.json({ error: '演示数据只读，请在正式 DLC 中操作' }, { status: 403 })
   const [path, query] = url.split('?')
   if (path === 'session') return Response.json({ owner: '10000001', bot: '30666777', demo: true, docs })
+  if (path === 'diagnostics') return Response.json(diagnosticSamples())
   if (path === 'settings') {
     const sections = examples.settings.filter(item => item.file !== panelSettings.file)
     const index = sections.findIndex(item => item.dlc || item.file === 'tips')

@@ -53,12 +53,18 @@ const session = await request('session')
 assert.ok((await session.json()).demo)
 // The static guide must link to real demo sections, and all writes must fail even without the UI.
 const routes = [...guide.matchAll(/href="\.\.\/#([\w-]+)(?:\/[\w-]+)?"/g)].map(match => match[1])
-assert.equal(new Set(routes).size, 10, '手册缺少演示页面')
+assert.equal(new Set(routes).size, 11, '手册缺少演示页面')
 for (const path of routes) assert.equal((await request(path)).status, 200, path)
 for (const path of ['login', 'logout', 'departed', ...routes]) {
   assert.equal((await request(path, {})).status, 403, path)
 }
 assert.equal((await request('unknown')).status, 404)
+// 演示只用本地样例，接口和数据库均无执行通道。
+const debug = await (await request('diagnostics')).json()
+assert.equal(debug.database.custom, false)
+assert.ok(debug.samples['ISteamUser.GetPlayerSummaries'][0].steamid)
+assert.ok(debug.database.queries.every(q => debug.presets[q.id]?.rows))
+assert.ok(debug.methods.every(m => m.params.every(key => debug.fields[key])))
 const demoSettings = await (await request('settings')).json()
 const panel = demoSettings.find(group => group.panel)
 assert.equal(panel?.file, 'dlc_steam-admin')

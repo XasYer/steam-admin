@@ -42,6 +42,7 @@ import Records from './Records.vue'
 import Analytics from './Analytics.vue'
 import Settings from './Settings.vue'
 import Management from './Management.vue'
+import Diagnostics from './Diagnostics.vue'
 
 const Login = import.meta.env.MODE === 'pages' ? null : SignIn
 const guide = import.meta.env.MODE === 'pages' ? import.meta.env.BASE_URL + 'guide/' : docsURL
@@ -55,7 +56,8 @@ const views = {
   settings: Settings,
   tasks: Management,
   dlcs: Management,
-  services: Management
+  services: Management,
+  diagnostics: Diagnostics
 }
 const drawer = ref(false)
 const dialog = ref()

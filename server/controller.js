@@ -1,6 +1,7 @@
 import { check, Problem, requireConfirmation } from './errors.js'
 import { configEditor } from './config.js'
 import { records } from './records.js'
+import { diagnostics } from './diagnostics.js'
 
 const dlcActions = {
   enable: '启用扩展',
@@ -16,6 +17,7 @@ export function createController(ctx, host, monitor) {
   const { Config, Version, manager, task, restore, apiStats } = host
   const editor = configEditor({ ...host, id })
   const data = records(ctx, host)
+  const tools = diagnostics(ctx, host)
   const busy = new Set()
   const taskRuns = new Map()
   const started = Date.now()
@@ -151,11 +153,13 @@ export function createController(ctx, host, monitor) {
     services: () => ctx.services().filter(row => row.kind !== 'group'),
     stats: data.stats,
     usage,
+    diagnostics: tools.read,
     history: monitor.history
   }
-  // The browser can only invoke the explicit operations below. No terminal, arbitrary URL, SQL or service dispatch.
+  // 浏览器只能使用明确列出的操作。数据库测试通过独立的只读连接执行。
   function mutation(path, input, session) {
     const { action } = input
+    if (path === 'diagnostics') return tools.operation(input, session)
     if (path === 'settings') {
       const group = editor.read().find(s => s.file === input.file)
       check(group, '未知设置组')

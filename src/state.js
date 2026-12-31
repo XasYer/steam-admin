@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Puzzle,
   Boxes,
+  FlaskConical,
   ScrollText
 } from '@lucide/vue'
 
@@ -23,6 +24,7 @@ export const nav = [
   ['settings', '插件设置', SlidersHorizontal, '系统管理'],
   ['dlcs', 'DLC 管理', Puzzle],
   ['services', '服务管理', Boxes],
+  ['diagnostics', '调试工具', FlaskConical],
   ['history', '操作记录', ScrollText]
 ]
 export const session = shallowRef()
@@ -225,6 +227,7 @@ export async function route() {
   if (arg && /^[\w.-]+$/.test(arg)) {
     if (name === 'settings') params.section = arg
     if (name === 'subscriptions') params.q = arg
+    if (name === 'diagnostics') params.test = arg
   }
   window.scrollTo(0, 0)
   await load()
